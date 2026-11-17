@@ -24,6 +24,9 @@ import java.util.function.Function;
 
 import static com.badlogic.gdx.graphics.GL20.GL_COLOR_BUFFER_BIT;
 
+/**
+ * Graphics adapter. Receives events from LevelObserver and draws the level with libGDX.
+ */
 public class LevelGraphics implements Disposable, LevelObserver {
 
     private static final int TILE_SIZE = 128;
