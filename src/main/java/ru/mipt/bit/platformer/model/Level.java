@@ -32,11 +32,18 @@ public class Level implements GameWorld {
     }
 
     public void update(float deltaTime) {
+        List<Bullet> bullets = new ArrayList<>();
         for (GameObject object : new ArrayList<>(objects)) {
-            if (objects.contains(object)) {
+            if (!objects.contains(object)) {
+                continue;
+            }
+            if (object instanceof Bullet) {
+                bullets.add((Bullet) object);
+            } else {
                 object.update(deltaTime);
             }
         }
+        Bullet.updateAll(bullets, deltaTime);
         removeDeadObjects();
     }
 

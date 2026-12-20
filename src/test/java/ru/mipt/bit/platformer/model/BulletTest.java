@@ -167,6 +167,150 @@ class BulletTest {
         assertFalse(second.isAlive());
     }
 
+    @Test
+    void damageIsIndependentOfHowOneSecondIsSplit() {
+        assertEquals(75, healthAfterFlight(1, 1f));
+        assertEquals(75, healthAfterFlight(10, 0.1f));
+    }
+
+    private int healthAfterFlight(int frames, float deltaTime) {
+        Tank shooter = new Tank(new GridPoint2(0, 0), Direction.RIGHT, TANK_SPEED, 100, 25, BULLET_SPEED);
+        Tank target = new Tank(new GridPoint2(6, 0), Direction.LEFT, TANK_SPEED);
+        Level level = new Level(10, 1, asList(shooter, target));
+        shooter.shoot(level);
+
+        for (int i = 0; i < frames; i++) {
+            level.update(deltaTime);
+        }
+
+        return target.getHealth();
+    }
+
+    @Test
+    void wholeStepsDoNotStartAnExtraStepDueToRounding() {
+        Level level = new Level(10, 1, emptyList());
+        Bullet bullet = new Bullet(new GridPoint2(0, 0), Direction.RIGHT, BULLET_SPEED, 10, level, null);
+        level.addObject(bullet);
+
+        level.update(0.3f);
+
+        assertEquals(new GridPoint2(3, 0), bullet.getCoordinates());
+        assertFalse(bullet.isMoving());
+    }
+
+    @Test
+    void partialStepCarriesOverAfterCrossingSeveralTiles() {
+        Level level = new Level(10, 1, emptyList());
+        Bullet bullet = new Bullet(new GridPoint2(0, 0), Direction.RIGHT, BULLET_SPEED, 10, level, null);
+        level.addObject(bullet);
+
+        bullet.update(0.25f);
+
+        assertEquals(new GridPoint2(2, 0), bullet.getCoordinates());
+        assertEquals(new GridPoint2(3, 0), bullet.getDestinationCoordinates());
+        assertEquals(0.5f, bullet.getMovementProgress(), 1e-6f);
+        bullet.update(0.75f);
+        assertFalse(bullet.isAlive());
+    }
+
+    @Test
+    void longFrameStopsBulletAtFirstObstacle() {
+        Tree tree = new Tree(new GridPoint2(3, 0));
+        Tank target = new Tank(new GridPoint2(4, 0), Direction.LEFT, TANK_SPEED);
+        Level level = new Level(6, 1, asList(tree, target));
+        Bullet bullet = new Bullet(new GridPoint2(0, 0), Direction.RIGHT, BULLET_SPEED, 10, level, null);
+        level.addObject(bullet);
+
+        level.update(1f);
+
+        assertFalse(bullet.isAlive());
+        assertEquals(new GridPoint2(3, 0), bullet.getCoordinates());
+        assertEquals(100, target.getHealth());
+    }
+
+    @Test
+    void bulletsFollowingEachOtherKeepTheirDistanceInEitherUpdateOrder() {
+        for (boolean rearFirst : asList(true, false)) {
+            Level level = new Level(10, 1, emptyList());
+            Bullet rear = new Bullet(new GridPoint2(1, 0), Direction.RIGHT, BULLET_SPEED, 10, level, null);
+            Bullet front = new Bullet(new GridPoint2(2, 0), Direction.RIGHT, BULLET_SPEED, 10, level, null);
+            level.addObject(rearFirst ? rear : front);
+            level.addObject(rearFirst ? front : rear);
+
+            level.update(0.05f);
+            level.update(0.25f);
+
+            assertTrue(rear.isAlive());
+            assertTrue(front.isAlive());
+            assertEquals(new GridPoint2(4, 0), rear.getCoordinates());
+            assertEquals(new GridPoint2(5, 0), front.getCoordinates());
+        }
+    }
+
+    @Test
+    void opposingBulletsMeetBetweenAdjacentTiles() {
+        Level level = new Level(5, 1, emptyList());
+        Bullet left = new Bullet(new GridPoint2(1, 0), Direction.RIGHT, BULLET_SPEED, 10, level, null);
+        Bullet right = new Bullet(new GridPoint2(2, 0), Direction.LEFT, BULLET_SPEED, 10, level, null);
+        level.addObject(left);
+        level.addObject(right);
+
+        level.update(BULLET_SPEED / 4);
+        assertTrue(left.isAlive());
+        assertTrue(right.isAlive());
+        level.update(BULLET_SPEED / 4);
+
+        assertFalse(left.isAlive());
+        assertFalse(right.isAlive());
+    }
+
+    @Test
+    void fasterBulletCatchesSlowerBulletBetweenTiles() {
+        Level level = new Level(8, 1, emptyList());
+        Bullet rear = new Bullet(new GridPoint2(0, 0), Direction.RIGHT, BULLET_SPEED, 10, level, null);
+        Bullet front = new Bullet(new GridPoint2(1, 0), Direction.RIGHT, 3 * BULLET_SPEED, 10, level, null);
+        level.addObject(rear);
+        level.addObject(front);
+
+        level.update(BULLET_SPEED);
+        assertTrue(rear.isAlive());
+        assertTrue(front.isAlive());
+        level.update(BULLET_SPEED);
+
+        assertFalse(rear.isAlive());
+        assertFalse(front.isAlive());
+    }
+
+    @Test
+    void oneLongFrameDoesNotLetOpposingBulletsPassThroughEachOther() {
+        Level level = new Level(12, 1, emptyList());
+        Bullet left = new Bullet(new GridPoint2(2, 0), Direction.RIGHT, BULLET_SPEED, 10, level, null);
+        Bullet right = new Bullet(new GridPoint2(7, 0), Direction.LEFT, BULLET_SPEED, 10, level, null);
+        level.addObject(left);
+        level.addObject(right);
+
+        level.update(0.4f);
+
+        assertFalse(left.isAlive());
+        assertFalse(right.isAlive());
+    }
+
+    @Test
+    void changingReturnedCoordinatesCannotRedirectBullet() {
+        Level level = new Level(5, 1, emptyList());
+        Bullet bullet = new Bullet(new GridPoint2(0, 0), Direction.RIGHT, BULLET_SPEED, 10, level, null);
+        level.addObject(bullet);
+        level.update(BULLET_SPEED / 2);
+
+        bullet.getCoordinates().set(-1, -1);
+        bullet.getDestinationCoordinates().set(4, 0);
+
+        assertEquals(new GridPoint2(0, 0), bullet.getCoordinates());
+        assertEquals(new GridPoint2(1, 0), bullet.getDestinationCoordinates());
+        level.update(BULLET_SPEED / 2);
+        assertEquals(new GridPoint2(1, 0), bullet.getCoordinates());
+    }
+
     private static List<Bullet> bulletsAt(Level level, GridPoint2 coordinates) {
         return bullets(level.objectsAt(coordinates));
     }

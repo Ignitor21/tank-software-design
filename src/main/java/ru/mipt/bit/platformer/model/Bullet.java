@@ -2,30 +2,35 @@ package ru.mipt.bit.platformer.model;
 
 import com.badlogic.gdx.math.GridPoint2;
 
-import static com.badlogic.gdx.math.MathUtils.clamp;
-import static com.badlogic.gdx.math.MathUtils.isEqual;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Bullet implements GameObject {
+
+    private static final double STEP_EPSILON = 1e-6;
 
     private final GameWorld world;
     private final GameObject owner;
     private final Direction direction;
-    private final float movementSpeed;
+    private final float stepDuration;
     private final int damage;
     private final GridPoint2 coordinates;
     private final GridPoint2 destinationCoordinates;
-    private float movementProgress;
+    private double movementProgress;
     private boolean alive = true;
 
-    public Bullet(GridPoint2 initialCoordinates, Direction direction, float movementSpeed, int damage,
+    public Bullet(GridPoint2 initialCoordinates, Direction direction, float stepDuration, int damage,
                   GameWorld world, GameObject owner) {
+        if (!Float.isFinite(stepDuration) || stepDuration <= 0) {
+            throw new IllegalArgumentException("Bullet step duration must be positive and finite");
+        }
         if (damage < 0) {
             throw new IllegalArgumentException("Damage must not be negative: " + damage);
         }
         this.coordinates = new GridPoint2(initialCoordinates);
         this.destinationCoordinates = new GridPoint2(initialCoordinates);
         this.direction = direction;
-        this.movementSpeed = movementSpeed;
+        this.stepDuration = stepDuration;
         this.damage = damage;
         this.world = world;
         this.owner = owner;
@@ -33,38 +38,109 @@ public class Bullet implements GameObject {
     }
 
     public void resolveSpawnCollision() {
-        if (!world.isInside(coordinates)) {
-            destroy();
-            return;
-        }
-        if (hasBlockerAt(coordinates)) {
-            collideAt(coordinates);
+        if (alive) {
+            resolveTileCollision();
         }
     }
 
     @Override
     public void update(float deltaTime) {
-        if (!alive) {
+        if (alive) {
+            List<Bullet> bullets = new ArrayList<>(1);
+            bullets.add(this);
+            updateAll(bullets, deltaTime);
+        }
+    }
+
+    static void updateAll(List<Bullet> bullets, float deltaTime) {
+        if (bullets.isEmpty() || deltaTime <= 0) {
             return;
         }
-        if (isMoving()) {
-            movementProgress = clamp(movementProgress + deltaTime / movementSpeed, 0f, 1f);
-            if (!isMoving()) {
-                coordinates.set(destinationCoordinates);
-                if (!world.isInside(coordinates)) {
-                    destroy();
-                } else if (hasBlockerAt(coordinates)) {
-                    collideAt(coordinates);
+        if (!Float.isFinite(deltaTime)) {
+            throw new IllegalArgumentException("Time interval must be finite");
+        }
+        double remaining = deltaTime;
+        List<Bullet> collisions = new ArrayList<>();
+        double roundingError = Math.ulp(deltaTime) * 0.5;
+        while (remaining > roundingError && !bullets.isEmpty()) {
+            double elapsed = remaining;
+            for (Bullet bullet : bullets) {
+                elapsed = Math.min(elapsed, bullet.prepareStep());
+            }
+            collisions.clear();
+            elapsed = findFirstCollisions(bullets, elapsed, collisions);
+            for (Bullet bullet : bullets) {
+                bullet.advance(elapsed);
+            }
+            for (Bullet bullet : collisions) {
+                bullet.destroy();
+            }
+            for (Bullet bullet : bullets) {
+                if (bullet.alive && !bullet.isMoving()) {
+                    bullet.resolveTileCollision();
                 }
             }
-            return;
+            bullets.removeIf(bullet -> !bullet.alive);
+            remaining -= elapsed;
         }
-        startNextStep();
+    }
+
+    private double prepareStep() {
+        if (!isMoving()) {
+            destinationCoordinates.set(direction.apply(coordinates));
+            movementProgress = 0;
+        }
+        return (1 - movementProgress) * stepDuration;
+    }
+
+    private static double findFirstCollisions(List<Bullet> bullets, double limit, List<Bullet> collisions) {
+        for (int i = 0; i < bullets.size(); i++) {
+            Bullet first = bullets.get(i);
+            for (int j = i + 1; j < bullets.size(); j++) {
+                Bullet second = bullets.get(j);
+                double meeting = first.timeToMeetOnEdge(second);
+                if (meeting < limit) {
+                    collisions.clear();
+                    limit = meeting;
+                }
+                if (meeting == limit) {
+                    collisions.add(first);
+                    collisions.add(second);
+                }
+            }
+        }
+        return limit;
+    }
+
+    private double timeToMeetOnEdge(Bullet other) {
+        if (coordinates.equals(other.destinationCoordinates) && destinationCoordinates.equals(other.coordinates)) {
+            double distance = 1 - movementProgress - other.movementProgress;
+            return Math.max(0, distance) / (1.0 / stepDuration + 1.0 / other.stepDuration);
+        }
+        if (coordinates.equals(other.coordinates) && direction == other.direction) {
+            double distance = other.movementProgress - movementProgress;
+            if (distance == 0) {
+                return 0;
+            }
+            double relativeSpeed = 1.0 / stepDuration - 1.0 / other.stepDuration;
+            if (distance * relativeSpeed > 0) {
+                return distance / relativeSpeed;
+            }
+        }
+        return Double.POSITIVE_INFINITY;
+    }
+
+    private void advance(double elapsed) {
+        movementProgress += elapsed / stepDuration;
+        if (movementProgress >= 1 - STEP_EPSILON) {
+            movementProgress = 1;
+            coordinates.set(destinationCoordinates);
+        }
     }
 
     @Override
     public boolean occupies(GridPoint2 coordinates) {
-        return alive && (this.coordinates.equals(coordinates) || destinationCoordinates.equals(coordinates));
+        return alive && this.coordinates.equals(coordinates);
     }
 
     @Override
@@ -72,36 +148,30 @@ public class Bullet implements GameObject {
         return alive;
     }
 
-    private void startNextStep() {
-        GridPoint2 next = direction.apply(coordinates);
-        destinationCoordinates.set(next);
-        movementProgress = 0f;
-    }
-
-    private boolean hasBlockerAt(GridPoint2 coordinates) {
-        for (GameObject object : world.objectsAt(coordinates)) {
-            if (object != this && object != owner) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void collideAt(GridPoint2 coordinates) {
-        if (!alive) {
+    private void resolveTileCollision() {
+        if (!world.isInside(coordinates)) {
+            destroy();
             return;
         }
+        boolean hit = false;
         for (GameObject object : world.objectsAt(coordinates)) {
             if (object == this || object == owner) {
                 continue;
             }
             if (object instanceof Bullet) {
-                ((Bullet) object).destroy();
+                Bullet other = (Bullet) object;
+                if (other.isMoving()) {
+                    continue;
+                }
+                other.destroy();
             } else if (object instanceof Damageable) {
                 ((Damageable) object).takeDamage(damage);
             }
+            hit = true;
         }
-        destroy();
+        if (hit) {
+            destroy();
+        }
     }
 
     private void destroy() {
@@ -113,19 +183,19 @@ public class Bullet implements GameObject {
     }
 
     public boolean isMoving() {
-        return !isEqual(movementProgress, 1f);
+        return movementProgress < 1;
     }
 
     public GridPoint2 getCoordinates() {
-        return coordinates;
+        return new GridPoint2(coordinates);
     }
 
     public GridPoint2 getDestinationCoordinates() {
-        return destinationCoordinates;
+        return new GridPoint2(destinationCoordinates);
     }
 
     public float getMovementProgress() {
-        return movementProgress;
+        return (float) movementProgress;
     }
 
     public Direction getDirection() {
