@@ -1,34 +1,63 @@
 package ru.mipt.bit.platformer.graphics;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.maps.MapRenderer;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
-import com.badlogic.gdx.maps.tiled.TmxMapLoader;
+import com.badlogic.gdx.maps.tiled.tiles.StaticTiledMapTile;
+import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.viewport.FitViewport;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import static com.badlogic.gdx.graphics.GL20.GL_COLOR_BUFFER_BIT;
-import static ru.mipt.bit.platformer.util.GdxGameUtils.createSingleLayerMapRenderer;
-import static ru.mipt.bit.platformer.util.GdxGameUtils.getSingleLayer;
 
 public class LevelGraphics implements Disposable {
 
+    private static final int TILE_SIZE = 128;
+    private static final String GRASS_LIGHT = "images/tileGrass1.png";
+    private static final String GRASS_DARK = "images/tileGrass2.png";
+
     private final Batch batch;
     private final TiledMap tiledMap;
-    private final MapRenderer tiledMapRenderer;
+    private final OrthogonalTiledMapRenderer tiledMapRenderer;
     private final TiledMapTileLayer groundLayer;
+    private final OrthographicCamera camera = new OrthographicCamera();
+    private final FitViewport viewport;
     private final List<Renderable> renderables = new ArrayList<>();
 
-    public LevelGraphics(String levelPath) {
+    public LevelGraphics(int widthInTiles, int heightInTiles) {
         batch = new SpriteBatch();
-        tiledMap = new TmxMapLoader().load(levelPath);
-        tiledMapRenderer = createSingleLayerMapRenderer(tiledMap, batch);
-        groundLayer = getSingleLayer(tiledMap);
+        groundLayer = new TiledMapTileLayer(widthInTiles, heightInTiles, TILE_SIZE, TILE_SIZE);
+        tiledMap = createGroundMap(groundLayer);
+        tiledMapRenderer = new OrthogonalTiledMapRenderer(tiledMap, batch);
+        viewport = new FitViewport((float) widthInTiles * TILE_SIZE, (float) heightInTiles * TILE_SIZE, camera);
+        resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+    }
+
+    private static TiledMap createGroundMap(TiledMapTileLayer layer) {
+        Texture lightGrass = new Texture(GRASS_LIGHT);
+        Texture darkGrass = new Texture(GRASS_DARK);
+        StaticTiledMapTile lightTile = new StaticTiledMapTile(new TextureRegion(lightGrass));
+        StaticTiledMapTile darkTile = new StaticTiledMapTile(new TextureRegion(darkGrass));
+        Random pattern = new Random(0);
+        for (int x = 0; x < layer.getWidth(); x++) {
+            for (int y = 0; y < layer.getHeight(); y++) {
+                layer.setCell(x, y, new TiledMapTileLayer.Cell().setTile(pattern.nextBoolean() ? lightTile : darkTile));
+            }
+        }
+        TiledMap map = new TiledMap();
+        map.getLayers().add(layer);
+        map.setOwnedResources(Array.with(lightGrass, darkGrass));
+        return map;
     }
 
     public LevelGraphics add(Renderable renderable) {
@@ -40,17 +69,15 @@ public class LevelGraphics implements Disposable {
         return groundLayer;
     }
 
-    public int getWidthInTiles() {
-        return groundLayer.getWidth();
-    }
-
-    public int getHeightInTiles() {
-        return groundLayer.getHeight();
+    public void resize(int width, int height) {
+        viewport.update(width, height, true);
     }
 
     public void render() {
         clearScreen();
 
+        viewport.apply();
+        tiledMapRenderer.setView(camera);
         tiledMapRenderer.render();
 
         batch.begin();

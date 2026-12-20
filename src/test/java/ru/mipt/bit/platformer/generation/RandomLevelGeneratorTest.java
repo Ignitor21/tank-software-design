@@ -18,7 +18,7 @@ class RandomLevelGeneratorTest {
 
     @RepeatedTest(20)
     void placesPlayerAndTreesOnDistinctTilesInsideLevel() {
-        LevelLayout layout = new RandomLevelGenerator(15, new Random()).generate(10, 8);
+        LevelLayout layout = new RandomLevelGenerator(10, 8, 15, new Random()).generate();
 
         Set<GridPoint2> occupied = new HashSet<>(layout.getTreePositions());
         assertEquals(15, occupied.size());
@@ -31,8 +31,8 @@ class RandomLevelGeneratorTest {
 
     @Test
     void sameSeedGivesSameLayout() {
-        LevelLayout first = new RandomLevelGenerator(5, new Random(42)).generate(10, 8);
-        LevelLayout second = new RandomLevelGenerator(5, new Random(42)).generate(10, 8);
+        LevelLayout first = new RandomLevelGenerator(10, 8, 5, new Random(42)).generate();
+        LevelLayout second = new RandomLevelGenerator(10, 8, 5, new Random(42)).generate();
 
         assertEquals(first.getPlayerPosition(), second.getPlayerPosition());
         assertEquals(first.getTreePositions(), second.getTreePositions());
@@ -40,27 +40,29 @@ class RandomLevelGeneratorTest {
 
     @Test
     void differentSeedsGiveDifferentLayouts() {
-        LevelLayout first = new RandomLevelGenerator(5, new Random(1)).generate(10, 8);
-        LevelLayout second = new RandomLevelGenerator(5, new Random(2)).generate(10, 8);
+        LevelLayout first = new RandomLevelGenerator(10, 8, 5, new Random(1)).generate();
+        LevelLayout second = new RandomLevelGenerator(10, 8, 5, new Random(2)).generate();
 
         assertNotEquals(first.getTreePositions(), second.getTreePositions());
     }
 
     @Test
     void canFillWholeLevel() {
-        LevelLayout layout = new RandomLevelGenerator(5, new Random()).generate(3, 2);
+        LevelLayout layout = new RandomLevelGenerator(3, 2, 5, new Random()).generate();
 
+        assertEquals(3, layout.getWidthInTiles());
+        assertEquals(2, layout.getHeightInTiles());
         assertEquals(5, layout.getTreePositions().size());
     }
 
     @Test
     void failsWhenTreesDoNotFit() {
         assertThrows(IllegalArgumentException.class,
-                () -> new RandomLevelGenerator(6, new Random()).generate(3, 2));
+                () -> new RandomLevelGenerator(3, 2, 6, new Random()).generate());
     }
 
     @Test
     void rejectsNegativeTreeCount() {
-        assertThrows(IllegalArgumentException.class, () -> new RandomLevelGenerator(-1, new Random()));
+        assertThrows(IllegalArgumentException.class, () -> new RandomLevelGenerator(10, 8, -1, new Random()));
     }
 }

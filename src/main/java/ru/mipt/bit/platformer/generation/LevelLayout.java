@@ -10,15 +10,28 @@ import static java.util.Collections.unmodifiableList;
 
 public class LevelLayout {
 
+    private final int widthInTiles;
+    private final int heightInTiles;
     private final GridPoint2 playerPosition;
     private final List<GridPoint2> treePositions;
 
-    public LevelLayout(GridPoint2 playerPosition, Collection<GridPoint2> treePositions) {
+    public LevelLayout(int widthInTiles, int heightInTiles, GridPoint2 playerPosition,
+                       Collection<GridPoint2> treePositions) {
+        this.widthInTiles = widthInTiles;
+        this.heightInTiles = heightInTiles;
         this.playerPosition = new GridPoint2(playerPosition);
         this.treePositions = new ArrayList<>();
         for (GridPoint2 treePosition : treePositions) {
             this.treePositions.add(new GridPoint2(treePosition));
         }
+    }
+
+    public int getWidthInTiles() {
+        return widthInTiles;
+    }
+
+    public int getHeightInTiles() {
+        return heightInTiles;
     }
 
     public GridPoint2 getPlayerPosition() {

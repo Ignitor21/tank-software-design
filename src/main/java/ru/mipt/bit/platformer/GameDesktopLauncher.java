@@ -32,9 +32,10 @@ import java.util.Random;
 public class GameDesktopLauncher implements ApplicationListener {
 
     private static final float MOVEMENT_SPEED = 0.4f;
-    private static final String LEVEL_PATH = "level.tmx";
     private static final String TANK_TEXTURE = "images/tank_blue.png";
     private static final String TREE_TEXTURE = "images/greenTree.png";
+    private static final int RANDOM_WIDTH_IN_TILES = 10;
+    private static final int RANDOM_HEIGHT_IN_TILES = 8;
     private static final int RANDOM_TREE_COUNT = 10;
 
     private final LevelGenerator levelGenerator;
@@ -48,11 +49,11 @@ public class GameDesktopLauncher implements ApplicationListener {
 
     @Override
     public void create() {
-        levelGraphics = new LevelGraphics(LEVEL_PATH);
+        LevelLayout layout = levelGenerator.generate();
+        int widthInTiles = layout.getWidthInTiles();
+        int heightInTiles = layout.getHeightInTiles();
+        levelGraphics = new LevelGraphics(widthInTiles, heightInTiles);
         TiledMapTileLayer groundLayer = levelGraphics.getGroundLayer();
-        int widthInTiles = levelGraphics.getWidthInTiles();
-        int heightInTiles = levelGraphics.getHeightInTiles();
-        LevelLayout layout = levelGenerator.generate(widthInTiles, heightInTiles);
 
         List<GameObject> objects = new ArrayList<>();
         Tank playerTank = new Tank(layout.getPlayerPosition(), Direction.RIGHT, MOVEMENT_SPEED);
@@ -78,7 +79,7 @@ public class GameDesktopLauncher implements ApplicationListener {
 
     @Override
     public void resize(int width, int height) {
-        // do not react to window resizing
+        levelGraphics.resize(width, height);
     }
 
     @Override
@@ -98,7 +99,6 @@ public class GameDesktopLauncher implements ApplicationListener {
 
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-        // level width: 10 tiles x 128px, height: 8 tiles x 128px
         config.setWindowedMode(1280, 1024);
         new Lwjgl3Application(new GameDesktopLauncher(createLevelGenerator(args)), config);
     }
@@ -107,6 +107,6 @@ public class GameDesktopLauncher implements ApplicationListener {
         if (args.length > 0) {
             return new FileLevelGenerator(Paths.get(args[0]));
         }
-        return new RandomLevelGenerator(RANDOM_TREE_COUNT, new Random());
+        return new RandomLevelGenerator(RANDOM_WIDTH_IN_TILES, RANDOM_HEIGHT_IN_TILES, RANDOM_TREE_COUNT, new Random());
     }
 }
