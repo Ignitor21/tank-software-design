@@ -20,10 +20,7 @@ public class LevelLayout {
         this.widthInTiles = widthInTiles;
         this.heightInTiles = heightInTiles;
         this.playerPosition = new GridPoint2(playerPosition);
-        this.treePositions = new ArrayList<>();
-        for (GridPoint2 treePosition : treePositions) {
-            this.treePositions.add(new GridPoint2(treePosition));
-        }
+        this.treePositions = copyOf(treePositions);
     }
 
     public int getWidthInTiles() {
@@ -35,10 +32,18 @@ public class LevelLayout {
     }
 
     public GridPoint2 getPlayerPosition() {
-        return playerPosition;
+        return new GridPoint2(playerPosition);
     }
 
     public List<GridPoint2> getTreePositions() {
-        return unmodifiableList(treePositions);
+        return unmodifiableList(copyOf(treePositions));
+    }
+
+    private static List<GridPoint2> copyOf(Collection<GridPoint2> positions) {
+        List<GridPoint2> copy = new ArrayList<>();
+        for (GridPoint2 position : positions) {
+            copy.add(new GridPoint2(position));
+        }
+        return copy;
     }
 }
