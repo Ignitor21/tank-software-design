@@ -16,6 +16,24 @@ class TankTest {
     private final Tank tank = new Tank(new GridPoint2(1, 1), Direction.RIGHT, SPEED);
 
     @Test
+    void changingReturnedCoordinatesDoesNotMoveTank() {
+        tank.getCoordinates().set(-1, -1);
+
+        assertEquals(new GridPoint2(1, 1), tank.getCoordinates());
+    }
+
+    @Test
+    void changingReturnedDestinationDoesNotRedirectTank() {
+        tank.move(Direction.UP, ALWAYS_FREE);
+
+        tank.getDestinationCoordinates().set(-1, -1);
+
+        assertEquals(new GridPoint2(1, 2), tank.getDestinationCoordinates());
+        tank.update(SPEED);
+        assertEquals(new GridPoint2(1, 2), tank.getCoordinates());
+    }
+
+    @Test
     void initiallyStandsStill() {
         assertFalse(tank.isMoving());
         assertEquals(new GridPoint2(1, 1), tank.getCoordinates());
