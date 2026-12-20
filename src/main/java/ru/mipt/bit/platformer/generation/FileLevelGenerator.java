@@ -15,10 +15,10 @@ public class FileLevelGenerator implements LevelGenerator {
     }
 
     @Override
-    public LevelLayout generate(int widthInTiles, int heightInTiles) {
+    public LevelLayout generate() {
         try {
             return new TextLevelGenerator(Files.readAllLines(path, StandardCharsets.UTF_8))
-                    .generate(widthInTiles, heightInTiles);
+                    .generate();
         } catch (IOException e) {
             throw new UncheckedIOException("Can't read level file " + path, e);
         }

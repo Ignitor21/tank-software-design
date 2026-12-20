@@ -24,15 +24,17 @@ class TextLevelGeneratorTest {
 
     @Test
     void parsesExampleLevel() {
-        LevelLayout layout = new TextLevelGenerator(EXAMPLE).generate(10, 8);
+        LevelLayout layout = new TextLevelGenerator(EXAMPLE).generate();
 
+        assertEquals(10, layout.getWidthInTiles());
+        assertEquals(6, layout.getHeightInTiles());
         assertEquals(new GridPoint2(5, 1), layout.getPlayerPosition());
         assertEquals(15, layout.getTreePositions().size());
     }
 
     @Test
     void firstLineIsTopRow() {
-        LevelLayout layout = new TextLevelGenerator(asList("T_", "_X")).generate(2, 2);
+        LevelLayout layout = new TextLevelGenerator(asList("T_", "_X")).generate();
 
         assertEquals(new GridPoint2(1, 0), layout.getPlayerPosition());
         assertEquals(asList(new GridPoint2(0, 1)), layout.getTreePositions());
@@ -40,7 +42,7 @@ class TextLevelGeneratorTest {
 
     @Test
     void readsAllTrees() {
-        LevelLayout layout = new TextLevelGenerator(asList("TT_", "X_T")).generate(3, 2);
+        LevelLayout layout = new TextLevelGenerator(asList("TT_", "X_T")).generate();
 
         assertEquals(new HashSet<>(asList(new GridPoint2(0, 1), new GridPoint2(1, 1), new GridPoint2(2, 0))),
                 new HashSet<>(layout.getTreePositions()));
@@ -48,53 +50,49 @@ class TextLevelGeneratorTest {
 
     @Test
     void ignoresTrailingBlankLines() {
-        LevelLayout layout = new TextLevelGenerator(asList("_X", "", "  ")).generate(2, 1);
+        LevelLayout layout = new TextLevelGenerator(asList("_X", "", "  ")).generate();
 
+        assertEquals(2, layout.getWidthInTiles());
+        assertEquals(1, layout.getHeightInTiles());
         assertEquals(new GridPoint2(1, 0), layout.getPlayerPosition());
     }
 
     @Test
-    void levelMayBeSmallerThanField() {
-        LevelLayout layout = new TextLevelGenerator(asList("X")).generate(10, 8);
+    void singleCellLevelHasSingleCellDimensions() {
+        LevelLayout layout = new TextLevelGenerator(asList("X")).generate();
 
+        assertEquals(1, layout.getWidthInTiles());
+        assertEquals(1, layout.getHeightInTiles());
         assertEquals(new GridPoint2(0, 0), layout.getPlayerPosition());
     }
 
     @Test
     void rejectsLevelWithoutPlayer() {
         assertThrows(IllegalArgumentException.class,
-                () -> new TextLevelGenerator(asList("T_", "__")).generate(2, 2));
+                () -> new TextLevelGenerator(asList("T_", "__")).generate());
     }
 
     @Test
     void rejectsLevelWithSeveralPlayers() {
         assertThrows(IllegalArgumentException.class,
-                () -> new TextLevelGenerator(asList("X_", "_X")).generate(2, 2));
+                () -> new TextLevelGenerator(asList("X_", "_X")).generate());
     }
 
     @Test
     void rejectsUnknownCell() {
         assertThrows(IllegalArgumentException.class,
-                () -> new TextLevelGenerator(asList("X?")).generate(2, 1));
+                () -> new TextLevelGenerator(asList("X?")).generate());
     }
 
     @Test
     void rejectsRowsOfDifferentLength() {
         assertThrows(IllegalArgumentException.class,
-                () -> new TextLevelGenerator(asList("X__", "__")).generate(3, 2));
+                () -> new TextLevelGenerator(asList("X__", "__")).generate());
     }
 
     @Test
     void rejectsEmptyLevel() {
         assertThrows(IllegalArgumentException.class,
-                () -> new TextLevelGenerator(emptyList()).generate(2, 2));
-    }
-
-    @Test
-    void rejectsLevelLargerThanField() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new TextLevelGenerator(EXAMPLE).generate(9, 8));
-        assertThrows(IllegalArgumentException.class,
-                () -> new TextLevelGenerator(EXAMPLE).generate(10, 5));
+                () -> new TextLevelGenerator(emptyList()).generate());
     }
 }
